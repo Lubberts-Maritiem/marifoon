@@ -317,7 +317,9 @@
   /* Camera's */
   .sectie { display: flex; flex-direction: column; gap: 12px; }
   .sectie-kop { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  .cam-raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  /* Camera's over de volle breedte van de site, naast elkaar. */
+  .cam-raster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 640px) { .cam-raster { grid-template-columns: 1fr; } }
   .cam { border-radius: 12px; overflow: hidden; border: 1px solid var(--lm-rand); background: var(--lm-vlak); }
   .cam-beeld { position: relative; aspect-ratio: 16 / 9; background: var(--lm-cam-bg); }
   .cam-beeld video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -982,54 +984,6 @@
         </div>
       </section>
 
-      <!-- ═══════════════════════════ CAMERA'S ═══════════════════════════ -->
-      <section class="sectie" id="camera" aria-labelledby="camKop">
-        <div class="sectie-kop">
-          <h2 class="kop" id="camKop">Havencamera's</h2>
-          <div class="cam-keuze" role="tablist" aria-label="Camera kiezen">
-            <button type="button" role="tab" data-cam-knop="cam1" aria-selected="true">Havenkom</button>
-            <button type="button" role="tab" data-cam-knop="cam2" aria-selected="false">Veerkade</button>
-          </div>
-        </div>
-        <div class="cam-raster">
-
-          <!-- CAM 1 -->
-          <div class="cam" data-cam="cam1">
-            <div class="cam-beeld">
-              <button type="button" class="cam-open" data-cam-open="cam1" aria-label="Cam 1 · Havenkom vergroten">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></svg>
-              </button>
-              <span class="cam-live"><span></span>Live</span>
-              <span class="cam-timestamp" id="camTimestamp1">--:--:--</span>
-              <video id="camVideo1" muted playsinline autoplay></video>
-              <div class="cam-loading" id="camLoading1">
-                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3l2-3h8l2 3h3v13H3z"/><circle cx="12" cy="13" r="4"/></svg>
-                <div class="cam-loading-text" id="camLoadingText1">Stream verbinden…</div>
-              </div>
-            </div>
-            <div class="cam-onder"><span class="cam-naam">Cam 1 · Havenkom</span><span class="cam-plek">West-Terschelling</span></div>
-          </div>
-
-          <!-- CAM 2 -->
-          <div class="cam mobiel-verborgen" data-cam="cam2">
-            <div class="cam-beeld">
-              <button type="button" class="cam-open" data-cam-open="cam2" aria-label="Cam 2 · Veerkade vergroten">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></svg>
-              </button>
-              <span class="cam-live"><span></span>Live</span>
-              <span class="cam-timestamp" id="camTimestamp2">--:--:--</span>
-              <video id="camVideo2" muted playsinline autoplay></video>
-              <div class="cam-loading" id="camLoading2">
-                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3l2-3h8l2 3h3v13H3z"/><circle cx="12" cy="13" r="4"/></svg>
-                <div class="cam-loading-text" id="camLoadingText2">Stream verbinden…</div>
-              </div>
-            </div>
-            <div class="cam-onder"><span class="cam-naam">Cam 2 · Veerkade</span><span class="cam-plek">West-Terschelling</span></div>
-          </div>
-
-        </div>
-      </section>
-
     </div>
 
     <div class="kolom-zij">
@@ -1085,6 +1039,54 @@
 
     </div>
   </div>
+
+  <!-- ═══════════════════════════ CAMERA'S ═══════════════════════════ -->
+  <section class="sectie" id="camera" aria-labelledby="camKop">
+    <div class="sectie-kop">
+      <h2 class="kop" id="camKop">Havencamera's</h2>
+      <div class="cam-keuze" role="tablist" aria-label="Camera kiezen">
+        <button type="button" role="tab" data-cam-knop="cam1" aria-selected="true">Havenkom</button>
+        <button type="button" role="tab" data-cam-knop="cam2" aria-selected="false">Veerkade</button>
+      </div>
+    </div>
+    <div class="cam-raster">
+
+      <!-- CAM 1 -->
+      <div class="cam" data-cam="cam1">
+        <div class="cam-beeld">
+          <button type="button" class="cam-open" data-cam-open="cam1" aria-label="Cam 1 · Havenkom vergroten">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></svg>
+          </button>
+          <span class="cam-live"><span></span>Live</span>
+          <span class="cam-timestamp" id="camTimestamp1">--:--:--</span>
+          <video id="camVideo1" muted playsinline autoplay></video>
+          <div class="cam-loading" id="camLoading1">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3l2-3h8l2 3h3v13H3z"/><circle cx="12" cy="13" r="4"/></svg>
+            <div class="cam-loading-text" id="camLoadingText1">Stream verbinden…</div>
+          </div>
+        </div>
+        <div class="cam-onder"><span class="cam-naam">Cam 1 · Havenkom</span><span class="cam-plek">West-Terschelling</span></div>
+      </div>
+
+      <!-- CAM 2 -->
+      <div class="cam mobiel-verborgen" data-cam="cam2">
+        <div class="cam-beeld">
+          <button type="button" class="cam-open" data-cam-open="cam2" aria-label="Cam 2 · Veerkade vergroten">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></svg>
+          </button>
+          <span class="cam-live"><span></span>Live</span>
+          <span class="cam-timestamp" id="camTimestamp2">--:--:--</span>
+          <video id="camVideo2" muted playsinline autoplay></video>
+          <div class="cam-loading" id="camLoading2">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3l2-3h8l2 3h3v13H3z"/><circle cx="12" cy="13" r="4"/></svg>
+            <div class="cam-loading-text" id="camLoadingText2">Stream verbinden…</div>
+          </div>
+        </div>
+        <div class="cam-onder"><span class="cam-naam">Cam 2 · Veerkade</span><span class="cam-plek">West-Terschelling</span></div>
+      </div>
+
+    </div>
+  </section>
 
   <!-- ═══════════════════════ WEER EN MARIFOONBERICHT ═══════════════════════ -->
   <div class="weerrij" id="weer">
