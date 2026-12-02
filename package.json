@@ -1,0 +1,8 @@
+{
+  "name": "marifoon",
+  "private": true,
+  "description": "Lubberts Maritiem, Terschelling VHF en camera",
+  "dependencies": {
+    "web-push": "3.6.7"
+  }
+}
