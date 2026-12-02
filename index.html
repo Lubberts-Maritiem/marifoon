@@ -242,6 +242,13 @@
     color: var(--lm-warn-sterk); font-weight: 600; padding: 10px 14px;
     border: 1px solid var(--lm-warn-rand); border-radius: 8px; text-decoration: none;
   }
+  .waarschuwing { position: relative; padding-right: 56px; }
+  .waarschuwing-sluit {
+    position: absolute; top: 8px; right: 8px; width: 36px; height: 36px;
+    border: 0; border-radius: 8px; background: transparent; color: var(--lm-warn-tekst);
+    display: inline-flex; align-items: center; justify-content: center; opacity: 0.75;
+  }
+  .waarschuwing-sluit:hover { opacity: 1; background: rgba(255, 255, 255, 0.08); }
 
   /* Nu op het water */
   .nu { display: flex; flex-direction: column; gap: 12px; }
@@ -821,6 +828,8 @@
     .paneel { padding: 14px; }
     .waarschuwing { padding: 12px 14px; }
     .waarschuwing a { display: none; }
+    .waarschuwing { flex-wrap: nowrap; align-items: flex-start; }
+    .waarschuwing-tekst { flex: 1 1 auto; }
     .golfkaart { grid-template-columns: 1fr 1fr; }
     footer.voet { padding: 0 16px 16px; }
 
@@ -903,6 +912,9 @@
       <span id="waarschuwingTekst"></span>
     </div>
     <a href="#knmi">Volledig marifoonbericht</a>
+    <button type="button" class="waarschuwing-sluit" id="waarschuwingSluit" aria-label="Waarschuwing verbergen">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>
+    </button>
   </section>
 
   <!-- ═══════════════════════════ NU OP HET WATER ═══════════════════════════ -->
@@ -1773,6 +1785,19 @@ const escapeHtml = str => String(str)
 
 // De waarschuwing per district leesbaar maken: windkracht vet en een
 // scheiding na elk district. KNMI levert hem al in gewone tekst.
+const WAARSCHUWING_WEG = 'lm-waarschuwing-weg';
+function waarschuwingWeggeklikt(w) {
+  try { return localStorage.getItem(WAARSCHUWING_WEG) === w; } catch (e) { return false; }
+}
+document.getElementById('waarschuwingSluit').addEventListener('click', () => {
+  const balk = document.getElementById('waarschuwingBalk');
+  try { localStorage.setItem(WAARSCHUWING_WEG, balk.dataset.tekst || ''); } catch (e) {}
+  balk.hidden = true;
+  const kop = document.getElementById('nuKop');
+  kop.setAttribute('tabindex', '-1');
+  kop.focus({ preventScroll: true });
+});
+
 function waarschuwingHtml(w) {
   return escapeHtml(String(w).replace(/\s+/g, ' ').trim())
     .replace(/(\d+)\s*bft\b/gi, '<b>$1 Bft</b>')
@@ -1811,9 +1836,12 @@ function renderMarifoon(d) {
   }
 
   // Dezelfde waarschuwing als balk bovenaan de pagina.
+  // Weggeklikt blijft weg zolang de waarschuwing hetzelfde is; een nieuwe
+  // of gewijzigde waarschuwing verschijnt weer.
   const balk = document.getElementById('waarschuwingBalk');
   if (balk) {
-    balk.hidden = !isAlert;
+    balk.dataset.tekst = isAlert ? w : '';
+    balk.hidden = !isAlert || waarschuwingWeggeklikt(w);
     if (isAlert) document.getElementById('waarschuwingTekst').innerHTML = waarschuwingHtml(w);
   }
 
