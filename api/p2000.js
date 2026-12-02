@@ -73,7 +73,8 @@ export default async function handler(req, res) {
     return res.status(200).json({ berichten: berichten.length, verstuurd });
   } catch (fout) {
     console.error("api/p2000:", fout);
-    return res.status(502).json({ error: fout.message });
+    const oorzaak = fout.cause?.code || fout.cause?.message;
+    return res.status(502).json({ error: fout.message, ...(oorzaak && { oorzaak }) });
   }
 }
 
