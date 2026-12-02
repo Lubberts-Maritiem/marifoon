@@ -7,6 +7,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Barlow+Condensed:wght@300;400;500;600;700&family=Cinzel:wght@400;600&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
 <meta name="theme-color" content="#0A1016">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Lubberts">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -221,6 +225,27 @@
     background: var(--lm-vlak-2); border: 1px solid var(--lm-rand); color: var(--lm-tekst);
     align-items: center; justify-content: center;
   }
+
+  /* KNRM-alarm: pushmelding aan/uit */
+  .melding-knop {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px;
+    border-radius: 10px; background: var(--lm-vlak-2); border: 1px solid var(--lm-rand);
+    color: var(--lm-label); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer;
+  }
+  .melding-knop[hidden] { display: none; }
+  .melding-knop:hover { color: var(--lm-tekst); }
+  .melding-knop[aria-pressed="true"] {
+    background: var(--lm-accent-bg); border-color: var(--lm-accent); color: var(--lm-accent-tekst);
+  }
+  .melding-knop[aria-pressed="true"] svg { fill: currentColor; }
+  .melding-knop[aria-busy="true"] { opacity: 0.6; pointer-events: none; }
+  .melding-toast {
+    position: fixed; top: 78px; right: 24px; z-index: 9000; max-width: 340px;
+    padding: 12px 16px; border-radius: 10px; font-size: 14px; line-height: 1.4;
+    background: var(--lm-vlak-3); color: var(--lm-tekst); border: 1px solid var(--lm-rand);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  }
+  .melding-toast[hidden] { display: none; }
 
   /* ── Inhoud ── */
   .inhoud {
@@ -814,9 +839,13 @@
     .merk svg { width: 28px; height: 28px; }
     .hoofdnav, .thema, .klok-datum, .merk-sub { display: none; }
     .thema-mobiel { display: inline-flex; }
+    .melding-knop { width: 44px; padding: 0; justify-content: center; flex-shrink: 0; }
+    .melding-knop span { display: none; }
+    .melding-toast { top: 70px; left: 12px; right: 12px; max-width: none; }
     .kop-rechts { gap: 10px; }
     .klok-tijd { font-size: 15px; }
-    .merk-naam { font-size: 16px; letter-spacing: 0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* Op twee regels, zodat de naam naast klok, bel en nachtknop heel blijft. */
+    .merk-naam { font-size: 15px; letter-spacing: 0.03em; line-height: 1.1; overflow: hidden; overflow-wrap: normal; }
     .merk > span { min-width: 0; }
     .inhoud { padding: 14px 16px 16px; gap: 16px; }
     .nu-raster { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -891,6 +920,10 @@
         <span class="klok-tijd mono" id="utcClock">00:00:00</span>
         <span class="klok-datum" id="klokDatum">Nederlandse tijd</span>
       </div>
+      <button type="button" class="melding-knop" id="meldingKnop" aria-pressed="false" title="Pushmelding bij KNRM-alarm" hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        <span>KNRM-alarm</span>
+      </button>
       <div class="thema" role="group" aria-label="Weergave">
         <button type="button" data-thema-knop="dag" aria-pressed="true">Dag</button>
         <button type="button" data-thema-knop="nacht" aria-pressed="false">Nacht</button>
@@ -901,6 +934,7 @@
     </div>
   </div>
 </header>
+<div class="melding-toast" id="meldingToast" role="status" hidden></div>
 
 <main class="inhoud">
 
@@ -3246,6 +3280,119 @@ function startDataFeeds() {
   setInterval(fetchMarifoon,  60 * 60 * 1000);
   setInterval(fetchGetijden,  30 * 60 * 1000);
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// KNRM-ALARM · pushmelding zodra KNRM West-Terschelling via P2000 wordt
+// gealarmeerd. De server (api/p2000.js) controleert elke minuut; hier alleen
+// aan- en afmelden. De knop blijft verborgen tot de server klaar is.
+// ═══════════════════════════════════════════════════════════════════════════════
+(function knrmMelding() {
+  const knop  = document.getElementById('meldingKnop');
+  const toast = document.getElementById('meldingToast');
+  if (!knop) return;
+
+  // Na een klik op de melding: de marifoon laten spelen.
+  const luister = () => {
+    const play = document.getElementById('spelerPlay');
+    if (audioPlayer.paused && play) play.click();
+  };
+  if (new URLSearchParams(location.search).has('luister')) {
+    history.replaceState(null, '', location.pathname + location.hash);
+  }
+
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+              (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const kanPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  if (!kanPush && !ios) return;
+
+  let toastTimer = null;
+  const meld = (tekst, ms = 4000) => {
+    toast.textContent = tekst;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, ms);
+  };
+  const zetStand = (aan) => {
+    knop.setAttribute('aria-pressed', aan ? 'true' : 'false');
+    knop.setAttribute('aria-label', aan ? 'Melding bij KNRM-alarm uitzetten' : 'Melding bij KNRM-alarm aanzetten');
+  };
+  const sleutelNaarBytes = (b64) => {
+    const s = atob((b64 + '='.repeat((4 - b64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(s, (c) => c.charCodeAt(0));
+  };
+  const bewaar = (abonnement, welkom) => fetch('/api/push', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ abonnement, welkom }),
+  }).then((r) => { if (!r.ok) throw new Error('opslaan mislukt'); });
+
+  let registratie = null;
+  let publiekeSleutel = null;
+
+  (async () => {
+    // Alleen tonen als de server meldingen kan versturen.
+    try {
+      const r = await fetch('/api/push');
+      if (!r.ok) return;
+      publiekeSleutel = (await r.json()).publicKey;
+    } catch { return; }
+    knop.hidden = false;
+    if (!kanPush) return;
+
+    registratie = await navigator.serviceWorker.register('/sw.js');
+    navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'luister') luister(); });
+    const bestaand = await registratie.pushManager.getSubscription();
+    const aan = Boolean(bestaand) && Notification.permission === 'granted';
+    zetStand(aan);
+    if (aan) bewaar(bestaand.toJSON(), false).catch(() => {}); // server bijwerken
+  })().catch((e) => console.warn('KNRM-melding:', e));
+
+  knop.addEventListener('click', async () => {
+    if (!kanPush) {
+      meld('Zet deze site eerst op je beginscherm: tik op Delen en kies "Zet op beginscherm". Open hem daar en tik op de bel.', 9000);
+      return;
+    }
+    if (!registratie) return;
+    knop.setAttribute('aria-busy', 'true');
+    try {
+      const bestaand = await registratie.pushManager.getSubscription();
+      if (knop.getAttribute('aria-pressed') === 'true') {
+        if (bestaand) {
+          await fetch('/api/push', {
+            method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ endpoint: bestaand.endpoint }),
+          }).catch(() => {});
+          await bestaand.unsubscribe();
+        }
+        zetStand(false);
+        meld('Melding bij KNRM-alarm staat uit.');
+        return;
+      }
+
+      if (await Notification.requestPermission() !== 'granted') {
+        meld('Meldingen zijn geblokkeerd. Sta ze toe in de instellingen van je browser.', 7000);
+        return;
+      }
+      const sleutel = sleutelNaarBytes(publiekeSleutel);
+      let abonnement;
+      try {
+        abonnement = await registratie.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: sleutel });
+      } catch (e) {
+        // Een oude aanmelding met een andere sleutel eerst opruimen.
+        if (!bestaand) throw e;
+        await bestaand.unsubscribe();
+        abonnement = await registratie.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: sleutel });
+      }
+      await bewaar(abonnement.toJSON(), true);
+      zetStand(true);
+      meld('Je krijgt een melding zodra KNRM West-Terschelling wordt gealarmeerd.');
+    } catch (e) {
+      console.warn('KNRM-melding:', e);
+      meld('Aanzetten is niet gelukt. Probeer het later opnieuw.');
+    } finally {
+      knop.removeAttribute('aria-busy');
+    }
+  });
+})();
 
 </script>
 </body>
