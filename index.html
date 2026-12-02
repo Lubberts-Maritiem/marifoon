@@ -246,6 +246,13 @@
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
   }
   .melding-toast[hidden] { display: none; }
+  .melding-toast { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .melding-toast-knop {
+    margin-left: auto; min-height: 40px; padding: 0 16px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--lm-warn-rand); background: var(--lm-warn-bg); color: var(--lm-warn-sterk);
+    font: inherit; font-weight: 600; font-size: 14px;
+  }
+  .melding-toast-knop:hover { border-color: var(--lm-warn); }
 
   /* ── Inhoud ── */
   .inhoud {
@@ -3346,7 +3353,50 @@ function startDataFeeds() {
     if (aan) bewaar(bestaand.toJSON(), false).catch(() => {}); // server bijwerken
   })().catch((e) => console.warn('KNRM-melding:', e));
 
+  // Aanstaan + tik: eerst vragen, met een duidelijke knop om uit te zetten.
+  const zetUit = async () => {
+    toast.hidden = true;
+    knop.setAttribute('aria-busy', 'true');
+    try {
+      const bestaand = registratie && await registratie.pushManager.getSubscription();
+      if (bestaand) {
+        await fetch('/api/push', {
+          method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ endpoint: bestaand.endpoint }),
+        }).catch(() => {});
+        await bestaand.unsubscribe();
+      }
+      zetStand(false);
+      meld('Melding bij KNRM-alarm staat uit.');
+    } catch (e) {
+      console.warn('KNRM-melding:', e);
+      meld('Uitzetten is niet gelukt. Probeer het later opnieuw.');
+    } finally {
+      knop.removeAttribute('aria-busy');
+    }
+  };
+  const toonUitzetten = () => {
+    clearTimeout(toastTimer);
+    const tekst = document.createElement('div');
+    tekst.textContent = 'Melding bij KNRM-alarm staat aan.';
+    const uit = document.createElement('button');
+    uit.type = 'button';
+    uit.className = 'melding-toast-knop';
+    uit.textContent = 'Uitzetten';
+    uit.addEventListener('click', zetUit);
+    toast.replaceChildren(tekst, uit);
+    toast.hidden = false;
+    uit.focus();
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 8000);
+  };
+  // Tik ernaast of Escape sluit de vraag.
+  document.addEventListener('pointerdown', (e) => {
+    if (!toast.hidden && !toast.contains(e.target) && !knop.contains(e.target)) toast.hidden = true;
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toast.hidden = true; });
+
   knop.addEventListener('click', async () => {
+    if (!toast.hidden && toast.querySelector('.melding-toast-knop')) { toast.hidden = true; return; }
     if (!kanPush) {
       meld('Zet deze site eerst op je beginscherm: tik op Delen en kies "Zet op beginscherm". Open hem daar en tik op de bel.', 9000);
       return;
@@ -3356,15 +3406,7 @@ function startDataFeeds() {
     try {
       const bestaand = await registratie.pushManager.getSubscription();
       if (knop.getAttribute('aria-pressed') === 'true') {
-        if (bestaand) {
-          await fetch('/api/push', {
-            method: 'DELETE', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ endpoint: bestaand.endpoint }),
-          }).catch(() => {});
-          await bestaand.unsubscribe();
-        }
-        zetStand(false);
-        meld('Melding bij KNRM-alarm staat uit.');
+        toonUitzetten();
         return;
       }
 
