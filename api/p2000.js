@@ -10,6 +10,10 @@
 //
 // ?droog=1 laat zien wat er gevonden wordt, zonder iets te versturen of op te slaan.
 
+import http from "node:http";
+import https from "node:https";
+import tls from "node:tls";
+import { X509Certificate } from "node:crypto";
 import { nlNaarDate } from "./_waddendata.js";
 import { opslagIngesteld, redis } from "./_opslag.js";
 import { stuurNaarIedereen } from "./_push.js";
@@ -32,11 +36,7 @@ export default async function handler(req, res) {
   const droog = req.query?.droog === "1";
 
   try {
-    const antwoord = await fetch(BRON, {
-      headers: { "User-Agent": "Lubberts Maritiem KNRM-melding (marifoon.vercel.app)" },
-    });
-    if (!antwoord.ok) throw new Error(`P2000-pagina gaf status ${antwoord.status}`);
-    const berichten = leesBerichten(await antwoord.text());
+    const berichten = leesBerichten(await haalPagina(process.env.P2000_BRON || BRON));
     const alarmen = berichten.filter((b) => STATIONS[b.capcode] && isAlarm(b.melding));
 
     if (droog) return res.status(200).json({ berichten: berichten.length, alarmen });
@@ -73,9 +73,80 @@ export default async function handler(req, res) {
     return res.status(200).json({ berichten: berichten.length, verstuurd });
   } catch (fout) {
     console.error("api/p2000:", fout);
-    const oorzaak = fout.cause?.code || fout.cause?.message;
-    return res.status(502).json({ error: fout.message, ...(oorzaak && { oorzaak }) });
+    return res.status(502).json({ error: fout.message, ...(fout.code && { oorzaak: fout.code }) });
   }
+}
+
+// ── Ophalen ────────────────────────────────────────────────────────────────────
+// tbandsma.nl stuurt alleen zijn eigen certificaat mee, zonder het
+// tussencertificaat. Browsers halen dat zelf op via de AIA-link in het
+// certificaat; Node doet dat niet en weigert dan (UNABLE_TO_VERIFY_LEAF_SIGNATURE).
+// Daarom doen we hier hetzelfde als een browser: tussencertificaat ophalen en
+// de verbinding daarna volledig gecontroleerd opnieuw opzetten.
+
+let tussenCertificaat = null;     // PEM, blijft bewaard zolang de functie warm is
+let basisCa = tls.rootCertificates;
+export function _zetBasisCa(lijst) { basisCa = lijst; tussenCertificaat = null; } // alleen voor tests
+
+export async function haalPagina(url) {
+  const ca = () => (tussenCertificaat ? [...basisCa, tussenCertificaat] : basisCa);
+  try {
+    return await haal(url, ca());
+  } catch (fout) {
+    if (fout.code !== "UNABLE_TO_VERIFY_LEAF_SIGNATURE") throw fout;
+    tussenCertificaat = await haalTussencertificaat(new URL(url));
+    return haal(url, ca());
+  }
+}
+
+function haal(url, ca) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, {
+      ca,
+      timeout: 10000,
+      headers: { "User-Agent": "Lubberts Maritiem KNRM-melding (marifoon.vercel.app)" },
+    }, (res) => {
+      if (res.statusCode !== 200) {
+        res.resume();
+        return reject(new Error(`P2000-pagina gaf status ${res.statusCode}`));
+      }
+      let tekst = "";
+      res.setEncoding("utf8");
+      res.on("data", (d) => { tekst += d; });
+      res.on("end", () => resolve(tekst));
+    });
+    req.on("timeout", () => req.destroy(Object.assign(new Error("P2000-pagina reageert niet"), { code: "TIMEOUT" })));
+    req.on("error", reject);
+  });
+}
+
+// Leest alleen de AIA-link uit het servercertificaat. Er wordt over deze
+// verbinding niets verstuurd of geloofd: de echte aanvraag hierna controleert
+// de hele keten tot een vertrouwd basiscertificaat.
+async function haalTussencertificaat(url) {
+  const aiaUrl = await new Promise((resolve, reject) => {
+    const sock = tls.connect({
+      host: url.hostname, port: Number(url.port) || 443, servername: url.hostname, rejectUnauthorized: false,
+    }, () => {
+      const info = sock.getPeerCertificate().infoAccess || {};
+      sock.end();
+      const link = (info["CA Issuers - URI"] || [])[0];
+      link ? resolve(link) : reject(new Error("Certificaat van de P2000-pagina heeft geen AIA-link"));
+    });
+    sock.setTimeout(10000, () => sock.destroy(new Error("Certificaatcontrole reageert niet")));
+    sock.on("error", reject);
+  });
+
+  const der = await new Promise((resolve, reject) => {
+    const client = aiaUrl.startsWith("https:") ? https : http;
+    client.get(aiaUrl, { timeout: 10000 }, (res) => {
+      if (res.statusCode !== 200) { res.resume(); return reject(new Error(`AIA gaf status ${res.statusCode}`)); }
+      const delen = [];
+      res.on("data", (d) => delen.push(d));
+      res.on("end", () => resolve(Buffer.concat(delen)));
+    }).on("error", reject);
+  });
+  return new X509Certificate(der).toString(); // DER of PEM in, PEM uit
 }
 
 // De pagina is één <pre> met blokken van vier regels:
