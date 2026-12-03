@@ -63,3 +63,18 @@ export async function stuurNaarIedereen(bericht) {
   const uitkomsten = await Promise.all(abonnementen.map((a) => stuurNaar(a, bericht)));
   return { totaal: abonnementen.length, gelukt: uitkomsten.filter(Boolean).length };
 }
+
+// Naar iedereen, maar hooguit één keer per minuut per soort (test, eigen
+// melding), tegen per ongeluk dubbel tikken. Geeft null terug als het te snel is.
+export async function stuurMetWachttijd(soort, bericht, wachtMs = 60 * 1000) {
+  const vrij = await redis("SET", `push:wacht:${soort}`, Date.now(), "NX", "PX", wachtMs);
+  if (vrij !== "OK") return null;
+  return stuurNaarIedereen(bericht);
+}
+
+export const TESTMELDING = {
+  titel: "Testmelding",
+  tekst: "KNRM West-Terschelling gealarmeerd, luister nu mee!",
+  tag: "test",
+  url: "/?luister=1",
+};
