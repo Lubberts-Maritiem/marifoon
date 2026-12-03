@@ -282,6 +282,16 @@
   }
   .waarschuwing-sluit:hover { opacity: 1; background: rgba(255, 255, 255, 0.08); }
 
+  /* Mededeling uit het beheer: info in zeekleuren, waarschuwing zoals de KNMI-balk */
+  .mededeling[data-soort="info"] { background: var(--lm-zee-bg); border-color: var(--lm-zee-rand); }
+  .mededeling[data-soort="info"] svg { color: var(--lm-zee); }
+  .mededeling[data-soort="info"] .waarschuwing-tekst { color: var(--lm-zee-tekst); }
+  .mededeling[data-soort="info"] .waarschuwing-sluit { color: var(--lm-zee-tekst); }
+  .mededeling[data-soort="info"] .mededeling-let,
+  .mededeling[data-soort="waarschuwing"] .mededeling-info { display: none; }
+  .mededeling .waarschuwing-tekst { font-weight: 500; }
+  .cam-raster.enkel { grid-template-columns: 1fr; }
+
   /* Nu op het water */
   .nu { display: flex; flex-direction: column; gap: 12px; }
   .nu-kop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -830,6 +840,7 @@
   /* ── Tablet en mobiel: één kolom in de volgorde van het mobiele ontwerp ── */
   @media (max-width: 900px) {
     .hoofdrij, .kolom-hoofd, .kolom-zij { display: contents; }
+    #mededelingBalk { order: 0; }
     #waarschuwingBalk { order: 1; }
     #nu        { order: 2; }
     #camera    { order: 3; }
@@ -945,6 +956,16 @@
 
 <main class="inhoud">
 
+  <!-- Mededeling uit het beheer (/admin), alleen zichtbaar als die aanstaat -->
+  <section class="waarschuwing mededeling" id="mededelingBalk" aria-label="Mededeling" hidden>
+    <svg class="mededeling-info" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+    <svg class="mededeling-let" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+    <div class="waarschuwing-tekst"><span id="mededelingTekst"></span></div>
+    <button type="button" class="waarschuwing-sluit" id="mededelingSluit" aria-label="Mededeling verbergen">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>
+    </button>
+  </section>
+
   <!-- KNMI-waarschuwing, alleen zichtbaar bij een actieve waarschuwing -->
   <section class="waarschuwing" id="waarschuwingBalk" aria-label="Waarschuwing" hidden>
     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
@@ -995,7 +1016,7 @@
         <div class="dtile-unit" id="tijNextUnit">—</div>
       </div>
 
-      <div class="dtile">
+      <div class="dtile" id="dtZicht">
         <button type="button" class="tegel-open" data-detail="zicht" aria-label="Zicht: details"></button>
         <div class="dtile-label">Zicht</div>
         <div class="dtile-waarde"><span class="dtile-value" id="dvVis">—</span><span class="eenheid">km</span></div>
@@ -1392,7 +1413,8 @@
 
 <script>
 // ── Configuratie ─────────────────────────────────────────────────────────────
-const STREAM_URL = 'https://www.tbandsma.nl:8443/;';
+// Standaard; het beheer (/admin) kan dit overschrijven via /api/instellingen.
+let STREAM_URL = 'https://www.tbandsma.nl:8443/;';
 
 // Terschelling-specifieke scankanalen
 const SCAN_CHANNELS = [
@@ -1441,6 +1463,64 @@ let getijKenterRijen = [];         // kenterpunten komende dagen, voor de detail
 const audioPlayer = document.getElementById('audioPlayer');
 const ledRx       = document.getElementById('ledRx');
 
+// ── Instellingen uit het beheer ──────────────────────────────────────────────
+// Mededeling, verborgen onderdelen en afwijkende stream/camera-adressen.
+// Lukt het ophalen niet binnen 2,5 s, dan draait de site gewoon op de standaard.
+const instellingenKlaar = Promise.race([
+  fetch('/api/instellingen').then(r => (r.ok ? r.json() : {})),
+  new Promise(r => setTimeout(() => r({}), 2500)),
+]).catch(() => ({})).then(inst => { pasInstellingenToe(inst || {}); return inst; });
+
+function pasInstellingenToe(inst) {
+  const bronnen = inst.bronnen || {};
+  if (bronnen.stream) STREAM_URL = bronnen.stream;
+  if (bronnen.cam1) CAMERAS.cam1.url = bronnen.cam1;
+  if (bronnen.cam2) CAMERAS.cam2.url = bronnen.cam2;
+
+  const verborgen = new Set(inst.verborgen || []);
+  const ONDERDEEL = {
+    ais: '#ais', getij: '#getij', weerstation: '.weerstation', knmi: '#knmi',
+    wind: '#dtWind', windstoten: '#dtGusts', waterstand: '#dtWaterstand',
+    hoogwater: '#dtNextTide', zicht: '#dtZicht', golven: '#dtGolf',
+  };
+  for (const [k, sel] of Object.entries(ONDERDEEL)) {
+    const el = document.querySelector(sel);
+    if (el) el.hidden = verborgen.has(k);
+  }
+  const weer = document.getElementById('weer');
+  if (weer) weer.hidden = verborgen.has('weerstation') && verborgen.has('knmi');
+
+  // Camera's: een verborgen camera verbindt niet. Blijft er één over, dan
+  // krijgt die de volle breedte en verdwijnt de keuze op mobiel.
+  const zichtbaar = ['cam1', 'cam2'].filter(k => !verborgen.has(k));
+  for (const k of ['cam1', 'cam2']) {
+    CAMERAS[k].verborgen = verborgen.has(k);
+    const el = document.querySelector(`.cam[data-cam="${k}"]`);
+    if (el) el.hidden = verborgen.has(k);
+  }
+  document.getElementById('camera').hidden = zichtbaar.length === 0;
+  if (zichtbaar.length === 1) {
+    document.querySelector('.cam-raster')?.classList.add('enkel');
+    document.querySelector('.cam-keuze')?.setAttribute('hidden', '');
+    document.querySelector(`.cam[data-cam="${zichtbaar[0]}"]`)?.classList.remove('mobiel-verborgen');
+  }
+
+  // Mededeling bovenaan. Weggeklikt blijft weg, tot er een andere tekst staat.
+  const balk = document.getElementById('mededelingBalk');
+  const m = inst.mededeling;
+  if (balk && m && m.tekst) {
+    let weg = false;
+    try { weg = localStorage.getItem('lm-mededeling-weg') === m.tekst; } catch (e) {}
+    document.getElementById('mededelingTekst').textContent = m.tekst;
+    balk.dataset.soort = m.soort === 'waarschuwing' ? 'waarschuwing' : 'info';
+    balk.hidden = weg;
+    document.getElementById('mededelingSluit').onclick = () => {
+      balk.hidden = true;
+      try { localStorage.setItem('lm-mededeling-weg', m.tekst); } catch (e) {}
+    };
+  }
+}
+
 // ── Boot sequence ─────────────────────────────────────────────────────────────
 (function boot() {
   const overlay = document.getElementById('bootOverlay');
@@ -1457,8 +1537,8 @@ const ledRx       = document.getElementById('ledRx');
           overlay.classList.add('hidden');
           buildScanDisplay();
           startScan();
-          startAudio();
-          startCameras();
+          // Instellingen zijn er meestal al lang (de animatie duurt ruim 2 s).
+          instellingenKlaar.then(() => { startAudio(); startCameras(); });
           startDataFeeds();
         }, 600);
       }, 300);
@@ -1530,6 +1610,7 @@ const hlsInstances = {};
 
 function startCameraSlot(key, videoEl, loadingEl, loadingTextEl) {
   const cam = CAMERAS[key];
+  if (cam.verborgen) return; // uitgezet in het beheer: geen verbinding openen
   loadingTextEl.textContent = 'Stream verbinden…';
   loadingEl.classList.remove('hidden');
 
@@ -3158,7 +3239,7 @@ setTimeout(() => { if (DETAILS[location.hash.slice(1)]) volgLink(); }, 2600);
   const camEl = key => document.querySelector(`.cam[data-cam="${key}"]`);
 
   const toon = (key, { vanuitLink = false } = {}) => {
-    if (!camEl(key)) return;
+    if (!camEl(key) || camEl(key).hidden) return;
     if (!actief) opener = document.activeElement;
     if (actief) camEl(actief).classList.remove('vergroot');
     actief = key;
@@ -3188,8 +3269,9 @@ setTimeout(() => { if (DETAILS[location.hash.slice(1)]) volgLink(); }, 2600);
 
   const wissel = stap => {
     if (!actief) return;
-    const i = camKeys.indexOf(actief);
-    toon(camKeys[(i + stap + camKeys.length) % camKeys.length], { vanuitLink: true });
+    const zichtbaar = camKeys.filter(k => !camEl(k).hidden);
+    const i = zichtbaar.indexOf(actief);
+    toon(zichtbaar[(i + stap + zichtbaar.length) % zichtbaar.length], { vanuitLink: true });
   };
 
   document.querySelectorAll('[data-cam-open]').forEach(k =>

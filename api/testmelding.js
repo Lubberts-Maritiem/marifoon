@@ -11,9 +11,7 @@
 
 import { timingSafeEqual, createHash } from "node:crypto";
 import { opslagIngesteld, redis } from "./_opslag.js";
-import { SLEUTEL_ABONNEES, stuurNaarIedereen } from "./_push.js";
-
-const PAUZE_MS = 60 * 1000;
+import { SLEUTEL_ABONNEES, TESTMELDING, stuurMetWachttijd } from "./_push.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -35,17 +33,11 @@ export default async function handler(req, res) {
       return res.status(200).json({ aangemeld: Number(await redis("HLEN", SLEUTEL_ABONNEES)) });
     }
 
-    const vrij = await redis("SET", "testmelding:pauze", Date.now(), "NX", "PX", PAUZE_MS);
-    if (vrij !== "OK") {
+    const uitkomst = await stuurMetWachttijd("test", TESTMELDING);
+    if (!uitkomst) {
       return res.status(429).json({ error: "Er is net al een testmelding verstuurd. Probeer het over een minuut opnieuw." });
     }
-
-    const { totaal, gelukt } = await stuurNaarIedereen({
-      titel: "Testmelding",
-      tekst: "KNRM West-Terschelling gealarmeerd, luister nu mee!",
-      tag: "test",
-      url: "/?luister=1",
-    });
+    const { totaal, gelukt } = uitkomst;
     return res.status(200).json({ verstuurd: true, aangemeld: totaal, afgeleverd: gelukt });
   } catch (fout) {
     console.error("api/testmelding:", fout);

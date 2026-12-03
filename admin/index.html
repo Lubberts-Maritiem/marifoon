@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0A1016">
+<title>Beheer · Lubberts Maritiem</title>
+<link rel="icon" href="/icon-192.png" type="image/png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<script>
+  // Zelfde dag/nacht-keuze als de site.
+  try { if (localStorage.getItem('lm-thema') === 'nacht') document.documentElement.dataset.thema = 'nacht'; } catch (e) {}
+</script>
+<style>
+  :root {
+    --lm-bg: #0A1016; --lm-kop: #0D141B; --lm-vlak: #111922; --lm-vlak-2: #16212C; --lm-vlak-3: #24323F;
+    --lm-rand: #22303D; --lm-rand-2: #2E3E4D; --lm-tekst: #E9EFF5; --lm-tekst-2: #C9D3DD; --lm-label: #A3B1BF;
+    --lm-dim: #8C9BAA; --lm-accent: #F2A93B; --lm-accent-bg: #2A2112; --lm-accent-tekst: #FFE3B8; --lm-op-accent: #1A1206;
+    --lm-zee: #5CC8E8; --lm-zee-bg: #0F2430; --lm-zee-rand: #2A5568; --lm-zee-tekst: #9ADCF0;
+    --lm-live: #46D98E; --lm-live-bg: #10261C; --lm-warn: #FF8F82; --lm-warn-icoon: #FF7A6B; --lm-warn-tekst: #FFC9C2;
+    --lm-warn-sterk: #FFD9D3; --lm-warn-bg: #2B1513; --lm-warn-rand: #6B2A24; --lm-led-uit: #5B6B7B;
+  }
+  html[data-thema="nacht"] {
+    --lm-bg: #000000; --lm-kop: #000000; --lm-vlak: #120605; --lm-vlak-2: #1A0807; --lm-vlak-3: #2A0C08;
+    --lm-rand: #3A1410; --lm-rand-2: #4A1A14; --lm-tekst: #FF6A55; --lm-tekst-2: #FF6A55; --lm-label: #D9483B;
+    --lm-dim: #D9483B; --lm-accent: #FF6A55; --lm-accent-bg: #2A0C08; --lm-accent-tekst: #FF8A78; --lm-op-accent: #000000;
+    --lm-zee: #FF6A55; --lm-zee-bg: #2A0C08; --lm-zee-rand: #4A1A14; --lm-zee-tekst: #FF8A78;
+    --lm-live: #FF6A55; --lm-live-bg: #2A0C08; --lm-warn: #FF8A78; --lm-warn-icoon: #FF8A78; --lm-warn-tekst: #FF8A78;
+    --lm-warn-sterk: #FF8A78; --lm-warn-bg: #1A0807; --lm-warn-rand: #FF6A55; --lm-led-uit: #5A1E16;
+  }
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--lm-bg); color: var(--lm-tekst); }
+  body { font-family: Barlow, system-ui, sans-serif; font-size: 16px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+  button, input, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--lm-accent); outline-offset: 2px; }
+
+  /* Kop */
+  .kop { position: sticky; top: 0; z-index: 10; background: var(--lm-kop); border-bottom: 1px solid var(--lm-rand); }
+  .kop-in { max-width: 1040px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 16px; }
+  .merk { display: flex; align-items: center; gap: 12px; color: var(--lm-accent); text-decoration: none; min-width: 0; }
+  .merk-naam { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--lm-tekst); line-height: 1.05; }
+  .merk-sub { display: block; font-family: Barlow, sans-serif; font-weight: 500; font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--lm-label); }
+  .kop-rechts { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .knop {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px;
+    border-radius: 10px; border: 1px solid var(--lm-rand-2); background: var(--lm-vlak-2); color: var(--lm-tekst);
+    font-weight: 600; font-size: 15px; text-decoration: none; cursor: pointer; white-space: nowrap;
+  }
+  .knop:hover { border-color: var(--lm-label); }
+  .knop:disabled { opacity: 0.55; cursor: default; }
+  .knop.hoofd { background: var(--lm-accent); border-color: var(--lm-accent); color: var(--lm-op-accent); }
+  .knop.hoofd:hover { filter: brightness(1.08); }
+  .knop.gevaar { background: var(--lm-warn-bg); border-color: var(--lm-warn-rand); color: var(--lm-warn-sterk); }
+  .knop.klein { min-height: 36px; padding: 0 12px; font-size: 14px; }
+
+  /* Inhoud */
+  main { max-width: 1040px; margin: 0 auto; padding: 24px 24px 64px; }
+  .raster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+  .breed { grid-column: 1 / -1; }
+  .kaart { background: var(--lm-vlak); border: 1px solid var(--lm-rand); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .kaart-kop { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h2 { margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: 0.06em; text-transform: uppercase; }
+  h3 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--lm-label); }
+  .dim { color: var(--lm-dim); font-size: 14px; }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+
+  /* Status */
+  .status-lijst { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+  .status-rij { display: grid; grid-template-columns: 12px 1fr auto; gap: 4px 12px; align-items: baseline; padding: 12px 14px; border-radius: 10px; background: var(--lm-vlak-2); border: 1px solid var(--lm-rand); }
+  .status-rij .led { width: 10px; height: 10px; border-radius: 50%; background: var(--lm-led-uit); align-self: center; }
+  .status-rij[data-ok="true"] .led { background: var(--lm-live); box-shadow: 0 0 8px var(--lm-live); }
+  .status-rij[data-ok="false"] { border-color: var(--lm-warn-rand); background: var(--lm-warn-bg); }
+  .status-rij[data-ok="false"] .led { background: var(--lm-warn-icoon); }
+  .status-naam { font-weight: 600; }
+  .status-ms { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--lm-dim); }
+  .status-detail { grid-column: 2 / -1; font-size: 14px; color: var(--lm-label); }
+  .status-rij[data-ok="false"] .status-detail { color: var(--lm-warn-tekst); }
+
+  /* Getallen */
+  .getal { display: flex; align-items: baseline; gap: 10px; }
+  .getal b { font-family: 'JetBrains Mono', monospace; font-size: 40px; font-weight: 700; line-height: 1; color: var(--lm-tekst); }
+  .rij { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .feiten { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; }
+  .feiten dt { color: var(--lm-label); font-size: 14px; }
+  .feiten dd { margin: 0; font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
+  .lijn { height: 1px; background: var(--lm-rand); }
+
+  /* Formulier */
+  label.veld { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; color: var(--lm-label); }
+  input[type="text"], input[type="url"], input[type="password"], textarea {
+    width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--lm-rand-2);
+    background: var(--lm-bg); color: var(--lm-tekst); font-size: 16px; font-weight: 400;
+  }
+  input::placeholder, textarea::placeholder { color: var(--lm-dim); }
+  textarea { resize: vertical; min-height: 88px; }
+  .teller { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--lm-dim); text-align: right; font-weight: 500; }
+  .bron-rij { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+
+  /* Schakelaar */
+  .schakel { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 6px 0; cursor: pointer; border: 0; background: none; width: 100%; text-align: left; }
+  .schakel-baan { flex: none; width: 46px; height: 26px; border-radius: 13px; background: var(--lm-vlak-3); border: 1px solid var(--lm-rand-2); position: relative; transition: background 0.15s; }
+  .schakel-baan::after { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--lm-label); transition: transform 0.15s, background 0.15s; }
+  .schakel[aria-checked="true"] .schakel-baan { background: var(--lm-accent-bg); border-color: var(--lm-accent); }
+  .schakel[aria-checked="true"] .schakel-baan::after { transform: translateX(20px); background: var(--lm-accent); }
+  .onderdelen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+  .onderdelen .schakel { border-bottom: 1px solid var(--lm-rand); border-radius: 0; }
+
+  /* Keuze info/waarschuwing */
+  .segment { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--lm-vlak-2); border: 1px solid var(--lm-rand); }
+  .segment button { border: 0; background: transparent; border-radius: 8px; padding: 8px 14px; min-height: 38px; font-weight: 600; color: var(--lm-label); cursor: pointer; }
+  .segment button[aria-pressed="true"] { background: var(--lm-vlak-3); color: var(--lm-tekst); }
+
+  /* Voorbeeld van de mededeling, zoals op de site */
+  .voorbeeld { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 12px; font-weight: 500; }
+  .voorbeeld[data-soort="info"] { background: var(--lm-zee-bg); border: 1px solid var(--lm-zee-rand); color: var(--lm-zee-tekst); }
+  .voorbeeld[data-soort="waarschuwing"] { background: var(--lm-warn-bg); border: 1px solid var(--lm-warn-rand); color: var(--lm-warn-tekst); }
+  .voorbeeld svg { flex: none; }
+  .voorbeeld[data-soort="info"] svg { color: var(--lm-zee); }
+  .voorbeeld[data-soort="waarschuwing"] svg { color: var(--lm-warn-icoon); }
+  .voorbeeld[data-uit="true"] { opacity: 0.45; }
+
+  .opgeslagen { font-size: 14px; color: var(--lm-live); font-weight: 600; }
+  .fout { font-size: 14px; color: var(--lm-warn-tekst); font-weight: 600; }
+  .label-pil { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+  .label-pil.aan { background: var(--lm-live-bg); color: var(--lm-live); }
+  .label-pil.uit { background: var(--lm-warn-bg); color: var(--lm-warn-tekst); }
+
+  /* Inloggen */
+  .login { max-width: 400px; margin: 10vh auto 0; }
+
+  /* Melding rechtsonder */
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 50; max-width: calc(100% - 32px);
+    padding: 12px 18px; border-radius: 10px; background: var(--lm-vlak-3); border: 1px solid var(--lm-rand-2); box-shadow: 0 8px 24px rgba(0,0,0,0.4); font-weight: 500; }
+  .toast[data-soort="fout"] { background: var(--lm-warn-bg); border-color: var(--lm-warn-rand); color: var(--lm-warn-sterk); }
+
+  @media (max-width: 760px) {
+    .kop-in { padding: 10px 16px; }
+    .merk-naam { font-size: 17px; }
+    .kop-rechts .knop span { display: none; }
+    .kop-rechts .knop { width: 44px; padding: 0; }
+    main { padding: 16px 12px 48px; }
+    .raster { grid-template-columns: 1fr; gap: 14px; }
+    .kaart { padding: 16px; }
+    .onderdelen { grid-template-columns: 1fr; }
+    .getal b { font-size: 34px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="kop">
+  <div class="kop-in">
+    <a class="merk" href="/" aria-label="Naar de site">
+      <svg width="30" height="30" viewBox="0 0 34 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 30V12"/><path d="M12 30h10"/><circle cx="17" cy="9" r="2.5"/><path d="M10.5 3.5a9 9 0 0 0 0 11"/><path d="M23.5 3.5a9 9 0 0 1 0 11"/><path d="M6.5 1a14 14 0 0 0 0 16"/><path d="M27.5 1a14 14 0 0 1 0 16"/></svg>
+      <span class="merk-naam">Lubberts Maritiem<span class="merk-sub">Beheer</span></span>
+    </a>
+    <div class="kop-rechts">
+      <a class="knop" href="/" title="Naar de site">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+        <span>Naar de site</span>
+      </a>
+      <button class="knop" id="uitloggen" type="button" title="Uitloggen" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+        <span>Uitloggen</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <p class="dim" id="laden">Laden…</p>
+
+  <!-- Inloggen -->
+  <form class="kaart login" id="loginForm" hidden>
+    <h2>Inloggen</h2>
+    <label class="veld">Wachtwoord
+      <input type="password" id="wachtwoord" autocomplete="current-password" required>
+    </label>
+    <button class="knop hoofd" type="submit">Inloggen</button>
+    <p class="fout" id="loginFout" role="alert" hidden></p>
+  </form>
+
+  <!-- Niet ingesteld -->
+  <section class="kaart login" id="dicht" hidden>
+    <h2>Beheer nog niet ingesteld</h2>
+    <p class="fout" id="dichtTekst"></p>
+  </section>
+
+  <!-- Beheer -->
+  <div class="raster" id="beheer" hidden>
+
+    <!-- 6. Status -->
+    <section class="kaart breed" aria-labelledby="statusKop">
+      <div class="kaart-kop">
+        <h2 id="statusKop">Status</h2>
+        <div class="rij">
+          <span class="dim" id="statusTijd"></span>
+          <button class="knop klein" type="button" id="statusOpnieuw">Opnieuw controleren</button>
+        </div>
+      </div>
+      <div class="status-lijst" id="statusLijst"></div>
+    </section>
+
+    <!-- 1. Meldingen -->
+    <section class="kaart" aria-labelledby="meldKop">
+      <h2 id="meldKop">Meldingen</h2>
+      <div class="getal"><b id="aangemeld">–</b><span class="dim">toestellen aangemeld</span></div>
+      <div class="rij">
+        <button class="knop" type="button" id="testKnop">Testmelding sturen</button>
+      </div>
+      <div class="lijn"></div>
+      <h3>Eigen melding</h3>
+      <label class="veld">Titel
+        <input type="text" id="meldTitel" maxlength="60" placeholder="Lubberts Maritiem">
+      </label>
+      <label class="veld">Tekst
+        <textarea id="meldTekst" maxlength="180" rows="3"></textarea>
+        <span class="teller" id="meldTeller">0 / 180</span>
+      </label>
+      <div class="rij">
+        <button class="knop hoofd" type="button" id="meldKnop">Versturen naar iedereen</button>
+        <button class="knop" type="button" id="meldAnnuleer" hidden>Annuleren</button>
+      </div>
+    </section>
+
+    <!-- 2. P2000 -->
+    <section class="kaart" aria-labelledby="p2000Kop">
+      <div class="kaart-kop">
+        <h2 id="p2000Kop">P2000 · KNRM</h2>
+        <span class="label-pil" id="p2000Pil"></span>
+      </div>
+      <dl class="feiten">
+        <dt>Laatste controle</dt><dd id="p2000Controle">–</dd>
+        <dt>Laatste alarm</dt><dd id="p2000Alarm">–</dd>
+      </dl>
+      <div class="lijn"></div>
+      <button class="schakel" type="button" role="switch" id="p2000Schakel" aria-checked="true">
+        <span><b>Melding bij alarm</b><br><span class="dim">Uit = alarmen worden vastgelegd maar niet verstuurd</span></span>
+        <span class="schakel-baan" aria-hidden="true"></span>
+      </button>
+    </section>
+
+    <!-- 3. Mededeling -->
+    <section class="kaart breed" aria-labelledby="medKop">
+      <div class="kaart-kop">
+        <h2 id="medKop">Mededeling bovenaan de site</h2>
+        <button class="schakel" type="button" role="switch" id="medSchakel" aria-checked="false" style="width:auto">
+          <span class="dim" id="medStand">Uit</span>
+          <span class="schakel-baan" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="segment" role="group" aria-label="Soort mededeling">
+        <button type="button" data-soort="info" aria-pressed="true">Info</button>
+        <button type="button" data-soort="waarschuwing" aria-pressed="false">Waarschuwing</button>
+      </div>
+      <label class="veld">Tekst
+        <textarea id="medTekst" rows="2"></textarea>
+        <span class="teller" id="medTeller"></span>
+      </label>
+      <div class="voorbeeld" id="medVoorbeeld" data-soort="info">
+        <svg class="v-info" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        <svg class="v-let" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+        <span id="medVoorbeeldTekst"></span>
+      </div>
+      <div class="rij">
+        <button class="knop hoofd" type="button" id="medOpslaan">Opslaan</button>
+        <span class="opgeslagen" id="medOk" hidden>Opgeslagen</span>
+      </div>
+    </section>
+
+    <!-- 4. Onderdelen -->
+    <section class="kaart breed" aria-labelledby="ondKop">
+      <div class="kaart-kop">
+        <h2 id="ondKop">Onderdelen tonen</h2>
+        <span class="opgeslagen" id="ondOk" hidden>Opgeslagen</span>
+      </div>
+      <div class="onderdelen" id="onderdelen"></div>
+    </section>
+
+    <!-- 5. Bronnen -->
+    <section class="kaart breed" aria-labelledby="bronKop">
+      <h2 id="bronKop">Bronnen</h2>
+      <div id="bronnen" style="display:flex;flex-direction:column;gap:14px"></div>
+      <div class="rij">
+        <button class="knop hoofd" type="button" id="bronOpslaan">Opslaan</button>
+        <span class="opgeslagen" id="bronOk" hidden>Opgeslagen</span>
+        <span class="fout" id="bronFout" hidden></span>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+let inst = null;       // huidige instellingen
+let info = null;       // overzicht van de server
+
+const STATUS_NAMEN = {
+  stream: 'Marifoonstream', cam1: 'Camera Havenkom', cam2: 'Camera Veerkade',
+  p2000: 'P2000-controle', getij: 'Getij (RWS)', waarneming: 'KNMI-waarnemingen',
+  golven: 'Golven Stortemelk-Oost', marifoon: 'KNMI-marifoonbericht', openmeteo: 'Weer (Open-Meteo)',
+};
+const BRON_NAMEN = { stream: 'Marifoonstream', cam1: 'Camera Havenkom (HLS)', cam2: 'Camera Veerkade (HLS)' };
+const TEGELS = ['wind', 'windstoten', 'waterstand', 'hoogwater', 'zicht', 'golven'];
+
+// ── Server ─────────────────────────────────────────────────────────────────────
+async function api(actie, body) {
+  const opties = body === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Beheer': '1' }, body: JSON.stringify(body),
+  };
+  const r = await fetch('/api/admin?actie=' + actie, { credentials: 'same-origin', ...opties });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401 && actie !== 'login') { toonLogin(); throw new Error(data.error || 'Log opnieuw in.'); }
+  if (!r.ok) throw Object.assign(new Error(data.error || 'Er ging iets mis.'), { status: r.status });
+  return data;
+}
+
+let toastTimer;
+function toast(tekst, soort) {
+  const t = $('toast');
+  t.textContent = tekst; t.dataset.soort = soort || ''; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4000);
+}
+function kort(el) { el.hidden = false; clearTimeout(el._t); el._t = setTimeout(() => { el.hidden = true; }, 2500); }
+
+const tijdNL = (iso) => new Date(iso).toLocaleString('nl-NL', { timeZone: 'Europe/Amsterdam', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+function geleden(iso) {
+  const min = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (min < 1) return 'zojuist';
+  if (min < 60) return `${min} min geleden`;
+  const uur = Math.round(min / 60);
+  return uur < 24 ? `${uur} uur geleden` : tijdNL(iso);
+}
+
+// ── Schermen ───────────────────────────────────────────────────────────────────
+function toon(scherm) {
+  for (const id of ['laden', 'loginForm', 'dicht', 'beheer']) $(id).hidden = id !== scherm;
+  $('uitloggen').hidden = scherm !== 'beheer';
+}
+function toonLogin() { toon('loginForm'); $('wachtwoord').focus(); }
+
+async function start() {
+  try {
+    const r = await fetch('/api/admin?actie=sessie', { credentials: 'same-origin' });
+    const data = await r.json().catch(() => ({}));
+    if (r.status === 503) { $('dichtTekst').textContent = data.error; return toon('dicht'); }
+    if (!data.ingelogd) return toonLogin();
+    await laadBeheer();
+  } catch (e) {
+    $('dichtTekst').textContent = 'De server is niet bereikbaar.';
+    toon('dicht');
+  }
+}
+
+$('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fout = $('loginFout');
+  fout.hidden = true;
+  try {
+    await api('login', { wachtwoord: $('wachtwoord').value });
+    $('wachtwoord').value = '';
+    await laadBeheer();
+  } catch (err) {
+    fout.textContent = err.message; fout.hidden = false;
+  }
+});
+
+$('uitloggen').addEventListener('click', async () => {
+  await api('uitloggen', {}).catch(() => {});
+  toonLogin();
+});
+
+async function laadBeheer() {
+  info = await api('overzicht');
+  inst = info.instellingen;
+  toon('beheer');
+  tekenMeldingen(); tekenP2000(); tekenMededeling(); tekenOnderdelen(); tekenBronnen();
+  controleerStatus();
+}
+
+// ── Status ─────────────────────────────────────────────────────────────────────
+async function controleerStatus() {
+  const knop = $('statusOpnieuw');
+  knop.disabled = true; knop.textContent = 'Bezig…';
+  if (!$('statusLijst').children.length) {
+    $('statusLijst').innerHTML = Object.values(STATUS_NAMEN).map(n =>
+      `<div class="status-rij"><span class="led"></span><span class="status-naam">${n}</span><span class="status-ms"></span><span class="status-detail">Controleren…</span></div>`).join('');
+  }
+  try {
+    const { tijd, controles } = await api('status');
+    $('statusLijst').replaceChildren(...Object.keys(STATUS_NAMEN).map(k => {
+      const c = controles[k] || { ok: false, detail: 'Geen uitkomst' };
+      const verborgen = (k === 'cam1' || k === 'cam2') && inst.verborgen.includes(k);
+      const rij = document.createElement('div');
+      rij.className = 'status-rij'; rij.dataset.ok = String(c.ok);
+      rij.innerHTML = '<span class="led"></span><span class="status-naam"></span><span class="status-ms"></span><span class="status-detail"></span>';
+      rij.querySelector('.status-naam').textContent = STATUS_NAMEN[k];
+      rij.querySelector('.status-ms').textContent = c.ms != null ? `${(c.ms / 1000).toFixed(1)} s` : '';
+      rij.querySelector('.status-detail').textContent = c.detail + (verborgen ? ' · verborgen op de site' : '');
+      return rij;
+    }));
+    const fout = Object.values(controles).filter(c => !c.ok).length;
+    $('statusTijd').textContent = (fout ? `${fout} ${fout > 1 ? 'problemen' : 'probleem'} · ` : 'Alles werkt · ') + tijdNL(tijd);
+  } catch (e) {
+    $('statusTijd').textContent = e.message;
+  } finally {
+    knop.disabled = false; knop.textContent = 'Opnieuw controleren';
+  }
+}
+$('statusOpnieuw').addEventListener('click', controleerStatus);
+
+// ── Meldingen ──────────────────────────────────────────────────────────────────
+function tekenMeldingen() { $('aangemeld').textContent = info.aangemeld; }
+
+$('testKnop').addEventListener('click', async () => {
+  const k = $('testKnop'); k.disabled = true;
+  try {
+    const { totaal, gelukt } = await api('testmelding', {});
+    toast(`Testmelding afgeleverd bij ${gelukt} van ${totaal} toestellen.`);
+    $('aangemeld').textContent = gelukt;
+  } catch (e) { toast(e.message, 'fout'); }
+  finally { k.disabled = false; }
+});
+
+const meldTekst = $('meldTekst');
+meldTekst.addEventListener('input', () => { $('meldTeller').textContent = `${meldTekst.value.length} / 180`; annuleerMelding(); });
+let meldBevestig = false;
+function annuleerMelding() { meldBevestig = false; $('meldKnop').textContent = 'Versturen naar iedereen'; $('meldAnnuleer').hidden = true; }
+$('meldAnnuleer').addEventListener('click', annuleerMelding);
+$('meldKnop').addEventListener('click', async () => {
+  const tekst = meldTekst.value.trim();
+  if (!tekst) { toast('Vul eerst een tekst in.', 'fout'); meldTekst.focus(); return; }
+  // Twee keer tikken: eerst bevestigen, dan pas versturen.
+  if (!meldBevestig) {
+    meldBevestig = true;
+    $('meldKnop').textContent = `Ja, naar ${info.aangemeld} toestellen sturen`;
+    $('meldAnnuleer').hidden = false;
+    return;
+  }
+  const k = $('meldKnop'); k.disabled = true;
+  try {
+    const { totaal, gelukt } = await api('melding', { titel: $('meldTitel').value, tekst });
+    toast(`Melding afgeleverd bij ${gelukt} van ${totaal} toestellen.`);
+    meldTekst.value = ''; $('meldTitel').value = ''; $('meldTeller').textContent = '0 / 180';
+  } catch (e) { toast(e.message, 'fout'); }
+  finally { k.disabled = false; annuleerMelding(); }
+});
+
+// ── P2000 ──────────────────────────────────────────────────────────────────────
+function tekenP2000() {
+  const { status, laatsteAlarm, pauze } = info.p2000;
+  const pil = $('p2000Pil');
+  pil.className = 'label-pil ' + (pauze ? 'uit' : 'aan');
+  pil.textContent = pauze ? 'Gepauzeerd' : 'Actief';
+  $('p2000Schakel').setAttribute('aria-checked', String(!pauze));
+
+  if (!status) $('p2000Controle').textContent = 'Nog nooit';
+  else $('p2000Controle').textContent = `${geleden(status.tijd)} · ${status.ok ? 'gelukt' : 'mislukt (' + status.fout + ')'}`;
+
+  const a = laatsteAlarm;
+  if (!a) $('p2000Alarm').textContent = 'Nog geen alarm sinds de start';
+  else {
+    const hoe = a.gepauzeerd ? 'niet verstuurd (gepauzeerd)' : `afgeleverd bij ${a.gelukt} van ${a.totaal} toestellen`;
+    $('p2000Alarm').textContent = `${a.tijd.slice(8, 10)}-${a.tijd.slice(5, 7)} ${a.tijd.slice(11, 16)} · ${a.station} · ${a.melding} · ${hoe}`;
+  }
+}
+$('p2000Schakel').addEventListener('click', async () => {
+  const pauze = !info.p2000.pauze;
+  try {
+    await api('pauze', { pauze });
+    info.p2000.pauze = pauze; tekenP2000();
+    toast(pauze ? 'Meldingen bij alarm staan uit.' : 'Meldingen bij alarm staan aan.');
+  } catch (e) { toast(e.message, 'fout'); }
+});
+
+// ── Instellingen opslaan ───────────────────────────────────────────────────────
+async function bewaar(nieuw) {
+  const { instellingen } = await api('instellingen', { instellingen: nieuw });
+  inst = instellingen;
+  return inst;
+}
+
+// ── Mededeling ─────────────────────────────────────────────────────────────────
+let med = null; // concept, wordt pas bij Opslaan bewaard
+function tekenMededeling() {
+  med = { ...inst.mededeling };
+  $('medTekst').value = med.tekst;
+  $('medTekst').maxLength = info.maxMededeling;
+  tekenMededelingConcept();
+}
+function tekenMededelingConcept() {
+  $('medSchakel').setAttribute('aria-checked', String(med.aan));
+  $('medStand').textContent = med.aan ? 'Aan' : 'Uit';
+  document.querySelectorAll('.segment button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.soort === med.soort)));
+  $('medTeller').textContent = `${$('medTekst').value.length} / ${info.maxMededeling}`;
+  const v = $('medVoorbeeld');
+  v.dataset.soort = med.soort; v.dataset.uit = String(!med.aan);
+  // SVG kent geen .hidden-eigenschap, dus het attribuut zelf zetten.
+  v.querySelector('.v-info').toggleAttribute('hidden', med.soort !== 'info');
+  v.querySelector('.v-let').toggleAttribute('hidden', med.soort !== 'waarschuwing');
+  $('medVoorbeeldTekst').textContent = $('medTekst').value.trim() || 'Voorbeeld van de mededeling';
+}
+$('medSchakel').addEventListener('click', () => { med.aan = !med.aan; tekenMededelingConcept(); });
+document.querySelectorAll('.segment button').forEach(b => b.addEventListener('click', () => { med.soort = b.dataset.soort; tekenMededelingConcept(); }));
+$('medTekst').addEventListener('input', tekenMededelingConcept);
+$('medOpslaan').addEventListener('click', async () => {
+  const tekst = $('medTekst').value.trim();
+  if (med.aan && !tekst) { toast('Vul een tekst in, of zet de mededeling uit.', 'fout'); return; }
+  try {
+    await bewaar({ ...inst, mededeling: { ...med, tekst } });
+    tekenMededeling(); kort($('medOk'));
+  } catch (e) { toast(e.message, 'fout'); }
+});
+
+// ── Onderdelen ─────────────────────────────────────────────────────────────────
+function tekenOnderdelen() {
+  const lijst = $('onderdelen');
+  const sleutels = Object.keys(info.onderdelen);
+  const volgorde = [...sleutels.filter(k => !TEGELS.includes(k)), ...sleutels.filter(k => TEGELS.includes(k))];
+  lijst.replaceChildren(...volgorde.map(k => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'schakel'; b.setAttribute('role', 'switch');
+    b.dataset.onderdeel = k;
+    b.setAttribute('aria-checked', String(!inst.verborgen.includes(k)));
+    b.innerHTML = '<span></span><span class="schakel-baan" aria-hidden="true"></span>';
+    b.firstChild.textContent = info.onderdelen[k];
+    b.addEventListener('click', () => wisselOnderdeel(k, b));
+    return b;
+  }));
+}
+async function wisselOnderdeel(k, knop) {
+  const verborgen = new Set(inst.verborgen);
+  verborgen.has(k) ? verborgen.delete(k) : verborgen.add(k);
+  knop.setAttribute('aria-checked', String(!verborgen.has(k)));
+  try {
+    await bewaar({ ...inst, verborgen: [...verborgen] });
+    kort($('ondOk'));
+  } catch (e) {
+    knop.setAttribute('aria-checked', String(!inst.verborgen.includes(k)));
+    toast(e.message, 'fout');
+  }
+}
+
+// ── Bronnen ────────────────────────────────────────────────────────────────────
+function tekenBronnen() {
+  $('bronnen').replaceChildren(...Object.keys(info.standaardBronnen).map(k => {
+    const rij = document.createElement('div');
+    rij.className = 'bron-rij';
+    rij.innerHTML = `<label class="veld"><span></span><input type="url" inputmode="url" spellcheck="false" autocomplete="off"></label><button class="knop klein" type="button">Standaard</button>`;
+    rij.querySelector('span').textContent = BRON_NAMEN[k] || k;
+    const input = rij.querySelector('input');
+    input.id = 'bron_' + k;
+    input.placeholder = info.standaardBronnen[k];
+    input.value = inst.bronnen[k] || '';
+    rij.querySelector('button').addEventListener('click', () => { input.value = ''; input.focus(); });
+    return rij;
+  }));
+}
+$('bronOpslaan').addEventListener('click', async () => {
+  const fout = $('bronFout'); fout.hidden = true;
+  const bronnen = {};
+  for (const k of Object.keys(info.standaardBronnen)) {
+    const w = $('bron_' + k).value.trim();
+    if (w && !/^https:\/\/\S+$/.test(w)) { fout.textContent = `${BRON_NAMEN[k]}: het adres moet met https:// beginnen.`; fout.hidden = false; return; }
+    bronnen[k] = w;
+  }
+  try {
+    await bewaar({ ...inst, bronnen });
+    tekenBronnen(); kort($('bronOk'));
+    controleerStatus();
+  } catch (e) { toast(e.message, 'fout'); }
+});
+
+start();
+</script>
+</body>
+</html>
