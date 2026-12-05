@@ -42,13 +42,22 @@ export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const droog = req.query?.droog === "1";
 
+  // Eén keer opnieuw proberen: een haperende verbinding herstelt zich vaak binnen seconden.
+  const haal = () => haalTekst(process.env.P2000_BRON || BRON);
   let berichten;
   try {
-    berichten = leesBerichten(await haalTekst(process.env.P2000_BRON || BRON));
+    berichten = leesBerichten(await haal().catch(async () => {
+      await new Promise((r) => setTimeout(r, 2000));
+      return haal();
+    }));
   } catch (fout) {
-    console.error("api/p2000:", fout);
+    // De bron (tbandsma.nl) is onbereikbaar, deze functie zelf werkt wel. Daarom
+    // geen foutcode: cron-job.org zet de taak na een reeks fouten uit, en dan
+    // komen er na herstel van de bron ook geen meldingen meer. De storing is
+    // te zien in het beheer, onder Status en P2000.
+    console.error("api/p2000: bron onbereikbaar:", fout.code || fout.message);
     if (!droog) await bewaarStatus({ ok: false, fout: fout.code || fout.message });
-    return res.status(502).json({ error: fout.message, ...(fout.code && { oorzaak: fout.code }) });
+    return res.status(200).json({ ok: false, error: fout.message, ...(fout.code && { oorzaak: fout.code }) });
   }
 
   try {
